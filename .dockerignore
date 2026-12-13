@@ -1,0 +1,23 @@
+# Исключаем локальные папки сборки и кэша
+target/
+build/
+.gradle/
+dependency-reduced-pom.xml
+.mvn/
+mvnw
+mvnw.cmd
+checkstyle.xml
+
+# Исключаем служебные файлы IDE и Git
+.git/
+.gitignore
+.idea/
+.gigacode/
+.gigaide/
+*.iml
+.vscode/
+
+# Исключаем документацию и Dockerfile
+Dockerfile*
+README.md
+docker-compose*.yml

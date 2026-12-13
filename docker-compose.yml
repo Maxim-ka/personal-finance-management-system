@@ -1,0 +1,12 @@
+services:
+    finance-app:
+        image: ghcr.io/maxim-ka/personal_finance_management_system:${APP_TAG:?Укажите тег образа в переменной APP_TAG}
+        container_name: finance-app
+        stdin_open: true
+        tty: true
+        volumes:
+            - finance_db:/app/database
+            - ./reports:/app/reports
+
+volumes:
+    finance_db:

@@ -108,8 +108,10 @@ public class Main {
 
     private static class Print {
 
+        private static final Path PATH_REPORTS = Path.of("reports");
+
         private static void out(String file, String string) {
-            Path path = Path.of(file + ".txt");
+            Path path = PATH_REPORTS.resolve(file + ".txt");
             try (BufferedWriter writer = Files.newBufferedWriter(path)) {
                 writer.write(string);
                 writer.flush();

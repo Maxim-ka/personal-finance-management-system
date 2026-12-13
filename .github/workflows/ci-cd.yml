@@ -6,69 +6,105 @@ on:
     pull_request:
         branches: [ main ]
 jobs:
-    build-and-package:
-        name: Build & Save Artifact
+    check-tests:
+        name: Протестировать код
         runs-on: ubuntu-latest
         steps:
-            - name: Checkout repository code
+            - name: Скачать код репозитория
               uses: actions/checkout@v4
-            - name: Set up JDK 21
+            - name: Установить JDK 21
               uses: actions/setup-java@v4
               with:
                   java-version: '21'
                   distribution: temurin
                   cache: maven
 
-            - name: Grant execute permission for mvnw
+            - name: Выдать права на выполнение для файла mvnw
               run: chmod +x mvnw
 
-            - name: Check formatting (Spotless)
+            - name: Проверить форматирование (Spotless)
               run: ./mvnw spotless:check
 
-            - name: Check code style (Checkstyle)
+            - name: Проверить стиль кода (Checkstyle)
               run: ./mvnw checkstyle:check
 
-            - name: Run tests and build JAR with Maven
-              run: ./mvnw clean package
+            - name: Запустить тесты
+              run: ./mvnw clean test
 
-            - name: Upload Executable JAR
+    docker-build:
+        name: Собрать, проверить и сохранить в Докер образ
+        needs: check-tests
+        if: github.event_name != 'pull_request'
+        runs-on: ubuntu-latest
 
-              uses: actions/upload-artifact@v4
-              with:
-                  name: app-jar
-                  path: |
-                      target/*.jar
-                      !target/original-*.jar
-                  retention-days: 14
+        permissions:
+            contents: read
+            packages: write
 
-    integration-test:
-        name: Verify Packaged CLI JAR (${{ matrix.os }})
-        needs: build-and-package
-        runs-on: ${{ matrix.os }}
-        strategy:
-            fail-fast: false
-            matrix:
-                os: [ ubuntu-latest, windows-latest ]
+
         steps:
-            - name: Set up JDK 21
-              uses: actions/setup-java@v4
-              with:
-                  java-version: '21'
-                  distribution: temurin
+            - name: Скачать код из репозитория
+              uses: actions/checkout@v4
 
-            - name: Download JAR artifact
-              uses: actions/download-artifact@v4
-              with:
-                  name: app-jar
-                  path: target/
-
-            - name: Verify Downloaded Artifact
-              shell: bash
+            - name: Получить версию из pom.xml
+              id: pom
               run: |
-                  ls -lh target/
-                  test -f target/*.jar
+                  chmod +x mvnw
+                  RAW_VER=$(./mvnw help:evaluate -Dexpression=project.version -q -DforceStdout)
+                  CLEAN_VER=${RAW_VER%-SNAPSHOT}
+                  SHORT_SHA=$(git rev-parse --short=7 HEAD)
+                  echo "version=$CLEAN_VER" >> $GITHUB_OUTPUT
+                  echo "sha=$SHORT_SHA" >> $GITHUB_OUTPUT
 
-            - name: Run CLI interactive smoke test
-              timeout-minutes: 1
-              shell: bash
-              run: printf "Q\n" | java -jar target/*.jar
+            - name: Настроить Docker Buildx
+              uses: docker/setup-buildx-action@v3
+
+            - name: Авторизация в GitHub Container Registry
+              uses: docker/login-action@v3
+              with:
+                registry: ghcr.io
+                username: ${{ github.actor }}
+                password: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Собрать Docker-образ локально для проверки
+              uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  file: ./Dockerfile
+                  load: true
+                  tags: test-image:${{steps.pom.outputs.version}}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+
+            - name: Проверить собранный образ
+              env:
+                  IMAGE_TAG: test-image:${{ steps.pom.outputs.version }}
+              run: |                
+                mkdir -p reports && chmod 777 reports              
+                 
+                OUTPUT=$((
+                  sleep 2
+                  echo "Процесс запущен от: $(docker exec check_app whoami)" >&2
+                  sleep 2
+                  echo "reg testuser 12345" 
+                  sleep 5
+                  echo "Q"          
+                ) | timeout 35s \
+                docker run -i --rm --name check_app -v finance_db:/app/database -v "$(pwd)/reports:/app/reports" "$IMAGE_TAG" \
+                | tee /dev/stderr)
+                
+                if echo "$OUTPUT" | grep -q "Вы зарегистрированы"; then
+                  echo "Проверка пройдена: регистрация успешна и контейнер корректно остановился."
+                else
+                  echo "Ошибка: нет регистрации!"
+                  exit 1
+                fi
+
+            - name: Запушить Docker-образ
+              uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  file: ./Dockerfile
+                  push: true
+                  tags: ghcr.io/maxim-ka/personal_finance_management_system:${{steps.pom.outputs.version}}-sha-${{steps.pom.outputs.sha}}
+

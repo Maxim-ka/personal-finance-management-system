@@ -178,10 +178,45 @@ Q
   ```
 Автоматическая проверка в CI/CD (GitHub Actions)
 
-При каждом `push` или создании `Pull Request` в ветку `main` автоматически запускается пайплайн **Build, Test & Release with Maven**, который состоит из двух этапов:
-1. **Build & Save Artifact:** проверяет форматирование (Spotless), стиль кода (Checkstyle), прогоняет все тесты и собирает исполняемый `.jar` артефакт на Java 21.
-2. **Verify Packaged CLI JAR:** скачивает собранный артефакт и параллельно проверяет корректность запуска интерактивного консольного меню на **Ubuntu (Linux)** и **Windows**.
-
+При каждом `push` в ветку `main` автоматически запускается пайплайн **Build, Test & Release with Maven**, который состоит из двух этапов:
+1. **Проверка кода, тесты** проверяет форматирование (Spotless), стиль кода (Checkstyle), прогоняет все тесты на Java 21.
+2. **Сборка в докер образ, проверка контейнера и публикация образа** скачивает код и собирает докер образ, который потом запускается и проверяется регистрация, если все ок публикуется в GitHub Container Registry (GHCR).
+При создании `Pull Request` в ветку `main` отработают только проверка и тесты
 Также пайплайн можно запустить вручную в любой момент во вкладке **Actions** (кнопка **Run workflow**).
+
+Запуск Docker контейнера:
+
+>**Linux**  
+Актуальный тег версии можно скопировать во вкладке **Packages** на странице репозитория.   
+` 
+mkdir -p reports && chmod 777 reports && docker run -it --name finance_app -v finance_db:/app/database -v "$(pwd)/reports:/app/reports" ghcr.io/maxim-ka/personal_finance_management_system:<тэг образа>                   
+`
+Повторный запуск остановленного контейнера:  
+`docker start -ai finance_app`   
+Удаление контейнера:   
+`docker rm finance_app`
+ 
+>**Windows (powerShell)** с удалением контейнера       
+`
+mkdir reports -Force && docker run -it --rm -v finance_db:/app/database -v "${PWD}/reports:/app/reports" ghcr.io/maxim-ka/personal_finance_management_system:<тэг образа> 
+`
+
+>**Windows (cmd)** с удалением контейнера       
+`
+mkdir reports && docker run -it --rm -v finance_db:/app/database -v "%cd%\reports:/app/reports" ghcr.io/maxim-ka/personal_finance_management_system:<тэг образа> 
+` 
+
+>Через **Docker Compose**    
+файл [**docker-compose**](docker-compose.yml)      
+Создайте папку для отчётов рядом с файлом **docker-compose**:    
+**Linux / macOS:** `mkdir -p reports && chmod 777 reports`   
+**Windows:** `mkdir reports`   
+Скачать   
+**Linux**    
+`APP_TAG=<версия образа> docker compose run --rm finance-app`  
+**Win (powershell)**    
+`$env:APP_TAG=<версия образа>; docker compose run --rm finance-app`  
+**Win (cmd)**   
+`set APP_TAG=<версия образа> && docker compose run --rm finance-app`   
 
 
