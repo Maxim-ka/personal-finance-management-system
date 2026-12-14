@@ -211,12 +211,12 @@ mkdir reports && docker run -it --rm -v finance_db:/app/database -v "%cd%\report
 Создайте папку для отчётов рядом с файлом **docker-compose**:    
 **Linux / macOS:** `mkdir -p reports && chmod 777 reports`   
 **Windows:** `mkdir reports`   
-Скачать   
+_Скачать   
 **Linux**    
-`APP_TAG=<версия образа> docker compose run --rm finance-app`  
+`APP_TAG=<версия образа> docker compose pull`  
 **Win (powershell)**    
-`$env:APP_TAG=<версия образа>; docker compose run --rm finance-app`  
+`$env:APP_TAG="<версия образа>"; docker compose pull`  
 **Win (cmd)**   
-`set APP_TAG=<версия образа> && docker compose run --rm finance-app`   
+`set "APP_TAG=<версия образа>" && docker compose pull`   
 
 
